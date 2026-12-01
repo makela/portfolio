@@ -36,7 +36,7 @@ pub(crate) const PROJECTS: &[Project] = &[
         title: "Tung Tai Chi",
         description: "Website for the Tung Tai Chi Chuan Academy: an introduction to the school and its lineage, weekly classes and a calendar of upcoming camps and workshops.",
         image: "/static/images/tung.svg",
-        tags: &["Rust", "Website"],
+        tags: &["Rust", "Website", "E-commerce", "Privacy"],
         live_url: None,
         demo_url: Some("https://tung-demo.makela.in"),
     },
