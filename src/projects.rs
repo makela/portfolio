@@ -10,7 +10,7 @@ pub(crate) struct Project {
 pub(crate) const PROJECTS: &[Project] = &[
     Project {
         title: "Tai Chi Chuan ry",
-        description: "Website for a Tai Chi association: information about the art, course listings and practice schedules.",
+        description: "Website for a Tai Chi association: information about the art, courses and practice schedules, and a member and payment registry with an admin.",
         image: "/static/images/taichichuan.svg",
         tags: &["Rust", "Website"],
         live_url: Some("https://taichichuan.fi"),
@@ -18,7 +18,7 @@ pub(crate) const PROJECTS: &[Project] = &[
     },
     Project {
         title: "Bosco Falconeria Orders",
-        description: "Order form for a Sicilian family farm's seasonal olive oil, wine vinegar and specialty products.",
+        description: "Seasonal ordering for a Sicilian family farm's olive oil, wine vinegar and specialty products, in multiple languages, with an admin for local organizers.",
         image: "/static/images/bosco.svg",
         tags: &["Rust", "E-commerce", "GDPR"],
         live_url: None,
@@ -26,7 +26,7 @@ pub(crate) const PROJECTS: &[Project] = &[
     },
     Project {
         title: "Tai Chi Wayfarer",
-        description: "A personal blog about Tai Chi with full-text search.",
+        description: "A personal blog about Tai Chi with full-text search, RSS and email subscriptions.",
         image: "/static/images/wayfarer.svg",
         tags: &["Rust", "Blog", "RSS"],
         live_url: Some("https://www.taichiwayfarer.com"),
@@ -34,7 +34,7 @@ pub(crate) const PROJECTS: &[Project] = &[
     },
     Project {
         title: "Tung Tai Chi",
-        description: "Website for the Tung Tai Chi Chuan Academy: an introduction to the school and its lineage, weekly classes and a calendar of upcoming camps and workshops.",
+        description: "Website and online shop for the Tung Tai Chi Chuan Academy: information about the school and its lineage, weekly classes, a calendar of camps and workshops, and an admin for events and orders.",
         image: "/static/images/tung.svg",
         tags: &["Rust", "Website", "E-commerce", "Privacy"],
         live_url: None,
