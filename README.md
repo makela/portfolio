@@ -94,8 +94,9 @@ host, each as one site with the long-running units of all its enabled
 instances (the sites and their workers or admins, not one-off jobs such as
 migrations), and this site. A site is named by an address without "www."
 (`https://www.taichichuan.fi` → `taichichuan.fi`): its instance's on a www.
-address, or else its instance's named `www`, or else its first instance's by
-name. PostgreSQL is "Database" and
+address, or else one's under this site's own domain (`siteUrl` without "www."),
+and among those the one with the fewest parts in its host (`bosco.example.fi`
+before `demo.bosco.example.fi`), then the first alphabetically. PostgreSQL is "Database" and
 nginx "Proxy" when they are enabled. Add other services, or replace a found one, in `status.sites`, each
 with the systemd units that serve it:
 

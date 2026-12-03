@@ -132,20 +132,28 @@
           # The other modules on this host as one site each, with the
           # long-running units of all their instances (not the one-off jobs
           # such as migrations), and the services they share. A module's site
-          # is named by the address of its instance on a www. address, or
-          # else of its instance named "www", or else of its first instance
-          # (by instance name).
+          # is named by the address of one of its instances: one on a www.
+          # address, or else one under this site's own domain (siteUrl
+          # without "www."), and among those the one with the fewest parts
+          # in its host ("bosco.example.fi" before "demo.bosco.example.fi"),
+          # then the first alphabetically.
+          ownDomain = if cfg.siteUrl != null then siteName cfg.siteUrl else null;
           detectedSites =
             let
+              parts = u: lib.length (lib.splitString "." (hostOf u));
+              fewestParts = lib.sort (a: b:
+                if parts a != parts b then parts a < parts b else hostOf a < hostOf b);
+              underOwnDomain = u:
+                ownDomain != null && (hostOf u == ownDomain || lib.hasSuffix ".${ownDomain}" (hostOf u));
               sites = service: url: units:
                 let
                   instances = instancesOf service;
-                  urls = lib.mapAttrsToList (_: url) instances;
+                  urls = fewestParts (lib.mapAttrsToList (_: url) instances);
                   www = lib.filter (u: lib.hasPrefix "www." (hostOf u)) urls;
-                  named = lib.optional (instances ? www) (url instances.www);
+                  own = lib.filter underOwnDomain urls;
                 in
                 lib.optional (instances != { }) {
-                  name = siteName (lib.head (www ++ named ++ urls));
+                  name = siteName (lib.head (www ++ own ++ urls));
                   value = lib.concatLists (lib.mapAttrsToList units instances);
                 };
             in
@@ -232,8 +240,10 @@
                 modules on this host, each as one site with all its enabled
                 instances, and this site. A site is named by an address
                 ("https://www.example.fi" → "example.fi"): its instance's on a
-                www. address, or else its instance's named "www", or else its
-                first instance's by name. PostgreSQL
+                www. address, or else one's under this site's own domain
+                (siteUrl without "www."), and among those the one with the
+                fewest parts in its host ("bosco.example.fi" before
+                "demo.bosco.example.fi"), then the first alphabetically. PostgreSQL
                 is "Database" and nginx "Proxy" when they are enabled. With neither detected sites nor
                 status.sites, /status only shows the host.
               '';
