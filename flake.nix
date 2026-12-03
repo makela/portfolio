@@ -120,11 +120,8 @@
 
           # A site's name on /status: its address without the scheme, a
           # leading "www." or a path, "https://www.example.fi/" → "example.fi".
-          siteName = url:
-            let
-              host = lib.head (lib.splitString "/" (lib.last (lib.splitString "://" url)));
-            in
-            lib.removePrefix "www." host;
+          hostOf = url: lib.head (lib.splitString "/" (lib.last (lib.splitString "://" url)));
+          siteName = url: lib.removePrefix "www." (hostOf url);
 
           # The enabled instances of one of the other sites' modules, if the
           # host imports it.
@@ -132,16 +129,23 @@
             lib.filterAttrs (_: instance: instance.enable or true)
               (config.services.${service}.instances or { });
 
-          # The sites of the other modules on this host, each with its
-          # long-running units (not the one-off jobs such as migrations), and
-          # the services they share.
+          # The other modules on this host as one site each, with the
+          # long-running units of all their instances (not the one-off jobs
+          # such as migrations), and the services they share. A module's site
+          # is named by the address of its instance on a www. address, or
+          # else of its first instance (by instance name).
           detectedSites =
             let
               sites = service: url: units:
-                lib.mapAttrsToList (name: instance: {
-                  name = siteName (url instance);
-                  value = units name instance;
-                }) (instancesOf service);
+                let
+                  instances = instancesOf service;
+                  urls = lib.mapAttrsToList (_: url) instances;
+                  www = lib.filter (u: lib.hasPrefix "www." (hostOf u)) urls;
+                in
+                lib.optional (instances != { }) {
+                  name = siteName (lib.head (www ++ urls));
+                  value = lib.concatLists (lib.mapAttrsToList units instances);
+                };
             in
             lib.listToAttrs (lib.concatLists [
               (sites "bosco" (i: i.baseUrl) (name: _: [ "bosco-${name}" "bosco-${name}-worker" ]))
@@ -221,12 +225,13 @@
               type = lib.types.bool;
               default = true;
               description = ''
-                Show on /status, without listing them in status.sites, every
-                enabled instance of the bosco, tccry, taichichuan-mobi,
-                tungtaichi and taichiwayfarer modules on this host, and this
-                site, each named by its address ("https://www.example.fi" →
-                "example.fi"); PostgreSQL as "Database" and nginx as "Proxy"
-                when they are enabled. With neither detected sites nor
+                Show on /status, without listing them in status.sites, the
+                bosco, tccry, taichichuan-mobi, tungtaichi and taichiwayfarer
+                modules on this host, each as one site with all its enabled
+                instances, and this site. A site is named by an address
+                ("https://www.example.fi" → "example.fi"): its instance's on a
+                www. address, or else its first instance's by name. PostgreSQL
+                is "Database" and nginx "Proxy" when they are enabled. With neither detected sites nor
                 status.sites, /status only shows the host.
               '';
             };

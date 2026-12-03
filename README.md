@@ -88,13 +88,14 @@ host's load, memory and uptime. A CPU chart draws a line per site, on a scale
 that fits them, and a bar shows their shares of the memory they use. Every other
 page's footer shows both, without the legend, as the link to `/status`.
 
-The module finds the sites itself (`status.detect`, on by default): every
-enabled instance of the bosco, tccry, taichichuan-mobi, tungtaichi and
-taichiwayfarer modules on the host, and this site, each named by its address
-without "www." (`https://www.taichichuan.fi` → `taichichuan.fi`), with its
-long-running units (the site and its worker or admin, not one-off jobs such
-as migrations); PostgreSQL as "Database" and nginx as "Proxy" when they are
-enabled. Add other services, or replace a found one, in `status.sites`, each
+The module finds the sites itself (`status.detect`, on by default): the
+bosco, tccry, taichichuan-mobi, tungtaichi and taichiwayfarer modules on the
+host, each as one site with the long-running units of all its enabled
+instances (the sites and their workers or admins, not one-off jobs such as
+migrations), and this site. A site is named by an address without "www."
+(`https://www.taichichuan.fi` → `taichichuan.fi`): its instance's on a www.
+address, or else its first instance's by name. PostgreSQL is "Database" and
+nginx "Proxy" when they are enabled. Add other services, or replace a found one, in `status.sites`, each
 with the systemd units that serve it:
 
 ```nix
