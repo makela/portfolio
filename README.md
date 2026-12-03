@@ -105,8 +105,11 @@ services.portfolio.status.sites = {
   "not running".
 - A site's uptime is that of the oldest process in its running units, shown
   under its name in the legend, where a stopped site shows "not running".
-- Memory is what systemd counts for the service (`memory.current` of its
-  cgroup, file cache included), CPU a share of the whole server.
+- Memory is what the service's cgroup uses (`memory.current`) minus the file
+  cache the kernel can drop (`file` minus `shmem` in `memory.stat`), so a
+  site that serves large files such as videos isn't charged for them, the
+  same way the host's memory in use leaves cache out. CPU is a share of the
+  whole server.
 
 Outside NixOS, set `STATUS_SITES` yourself: `Name=unit,unit;Name=unit`.
 

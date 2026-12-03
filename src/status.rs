@@ -2,7 +2,8 @@
 //! page's footer.
 //!
 //! The numbers come from the kernel, the same places top reads: memory and CPU
-//! time of each systemd service from its cgroup (what `systemd-cgtop` shows),
+//! time of each systemd service from its cgroup (as `systemd-cgtop`, but without
+//! the file cache),
 //! and the host's load, memory and CPU time from /proc. The server only
 //! reports cumulative counters and keeps no history: `/static/status.js` turns
 //! two readings into CPU percentages and keeps the recent history in the
@@ -122,7 +123,8 @@ pub(crate) struct SiteUsage {
     pub(crate) name: String,
     /// Whether any of its units is running (has a cgroup).
     pub(crate) running: bool,
-    /// Memory of its units in bytes, file cache included, as systemd counts it.
+    /// Memory of its units in bytes, without the file cache the kernel can
+    /// drop: what the host's `memory_used` counts, and near what top shows.
     pub(crate) memory: u64,
     /// CPU time of its units in microseconds.
     pub(crate) cpu_usec: u64,
@@ -207,9 +209,11 @@ impl Monitor {
             }
             usage.running = true;
             let file = |name: &str| fs::read_to_string(dir.join(name)).ok();
-            usage.memory += file("memory.current")
+            let current = file("memory.current")
                 .and_then(|s| s.trim().parse::<u64>().ok())
                 .unwrap_or(0);
+            let cache = file("memory.stat").as_deref().map_or(0, parse_file_cache);
+            usage.memory += current.saturating_sub(cache);
             usage.cpu_usec += file("cpu.stat")
                 .as_deref()
                 .and_then(parse_cpu_usage)
@@ -292,6 +296,22 @@ fn parse_cpu_usage(contents: &str) -> Option<u64> {
         line.strip_prefix("usage_usec ")
             .and_then(|usec| usec.trim().parse().ok())
     })
+}
+
+/// A cgroup's `memory.stat`: the file cache in bytes that the kernel can drop
+/// when memory runs low, `file` minus `shmem` (tmpfs and shared memory, which
+/// `file` includes but which stays). Files a site serves, such as videos, are
+/// charged to it as cache, and `memory.current` counts them.
+fn parse_file_cache(contents: &str) -> u64 {
+    let field = |key: &str| {
+        contents.lines().find_map(|line| {
+            let (name, bytes) = line.split_once(' ')?;
+            (name == key).then(|| bytes.trim().parse::<u64>().ok())?
+        })
+    };
+    field("file")
+        .unwrap_or(0)
+        .saturating_sub(field("shmem").unwrap_or(0))
 }
 
 /// `/proc/<pid>/stat`: when the process started, in clock ticks since boot
@@ -564,6 +584,12 @@ mod tests {
             parse_cpu_usage("usage_usec 1234\nuser_usec 1000\n"),
             Some(1234)
         );
+        // file_mapped and the others that start with "file" don't count
+        assert_eq!(
+            parse_file_cache("anon 10\nfile 500\nfile_mapped 90\nshmem 20\n"),
+            480
+        );
+        assert_eq!(parse_file_cache("anon 10\n"), 0);
         let pid_stat =
             "42 (my (odd) name) S 1 42 42 0 -1 4194560 1 0 0 0 1 2 0 0 20 0 1 0 98765 1000";
         assert_eq!(parse_start_time(pid_stat), Some(98765));
@@ -603,6 +629,10 @@ mod tests {
             "8 (blog) S 1 8 8 0 -1 0 0 0 0 0 0 0 0 0 20 0 1 0 60000 0",
         );
         write("cgroup/blog.service/memory.current", "1000000\n");
+        write(
+            "cgroup/blog.service/memory.stat",
+            "anon 100000\nfile 400000\nkernel 50000\nshmem 100000\n",
+        );
         write("cgroup/blog.service/cpu.stat", "usage_usec 3000000\n");
         write("cgroup/blog.service/cgroup.procs", "8\n7\n");
         write("cgroup/blog-worker.service/memory.current", "500000\n");
@@ -639,7 +669,8 @@ mod tests {
                 SiteUsage {
                     name: "Blog".to_string(),
                     running: true,
-                    memory: 1_500_000,
+                    // 300 000 of the blog's file cache left out
+                    memory: 1_200_000,
                     cpu_usec: 4_000_000,
                     // The oldest process, the worker's, started at 300 s
                     up_cs: Some(70_000),
