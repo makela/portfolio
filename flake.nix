@@ -136,13 +136,17 @@
           # address, or else one under this site's own domain (siteUrl
           # without "www."), and among those the one with the fewest parts
           # in its host ("bosco.example.fi" before "demo.bosco.example.fi"),
-          # then the first alphabetically.
+          # then the shortest host ("bosco.example.fi" before
+          # "bosco-fr.example.fi"), then the first alphabetically.
           ownDomain = if cfg.siteUrl != null then siteName cfg.siteUrl else null;
           detectedSites =
             let
               parts = u: lib.length (lib.splitString "." (hostOf u));
+              len = u: lib.stringLength (hostOf u);
               fewestParts = lib.sort (a: b:
-                if parts a != parts b then parts a < parts b else hostOf a < hostOf b);
+                if parts a != parts b then parts a < parts b
+                else if len a != len b then len a < len b
+                else hostOf a < hostOf b);
               underOwnDomain = u:
                 ownDomain != null && (hostOf u == ownDomain || lib.hasSuffix ".${ownDomain}" (hostOf u));
               sites = service: url: units:
@@ -243,7 +247,9 @@
                 www. address, or else one's under this site's own domain
                 (siteUrl without "www."), and among those the one with the
                 fewest parts in its host ("bosco.example.fi" before
-                "demo.bosco.example.fi"), then the first alphabetically. PostgreSQL
+                "demo.bosco.example.fi"), then the shortest host
+                ("bosco.example.fi" before "bosco-fr.example.fi"), then the
+                first alphabetically. PostgreSQL
                 is "Database" and nginx "Web server" when they are enabled. With neither detected sites nor
                 status.sites, /status only shows the host.
               '';
