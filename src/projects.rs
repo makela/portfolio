@@ -22,7 +22,7 @@ pub(crate) const PROJECTS: &[Project] = &[
         image: "/static/images/bosco.svg",
         tags: &["Rust", "E-commerce", "GDPR"],
         live_url: None,
-        demo_url: Some("https://bosco-demo.makela.in"),
+        demo_url: Some("https://demo.bosco.makela.in"),
     },
     Project {
         title: "Tai Chi Wayfarer",
@@ -38,7 +38,7 @@ pub(crate) const PROJECTS: &[Project] = &[
         image: "/static/images/tung.svg",
         tags: &["Rust", "Website", "E-commerce", "Privacy"],
         live_url: None,
-        demo_url: Some("https://tung-demo.makela.in"),
+        demo_url: Some("https://demo.tung.makela.in"),
     },
     Project {
         title: "Ajatuksia: Arvoitus",
@@ -62,6 +62,6 @@ pub(crate) const PROJECTS: &[Project] = &[
         image: "/static/images/ikkunapellit.svg",
         tags: &["JavaScript", "D3.js", "SVG"],
         live_url: None,
-        demo_url: Some("https://ikkunapellit-demo.makela.in/"),
+        demo_url: Some("https://demo.ikkunapellit.makela.in/"),
     },
 ];
