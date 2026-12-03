@@ -167,7 +167,7 @@
               (lib.optional (cfg.siteUrl != null) { name = siteName cfg.siteUrl; value = [ "portfolio" ]; })
             ])
             // lib.optionalAttrs config.services.postgresql.enable { Database = [ "postgresql" ]; }
-            // lib.optionalAttrs config.services.nginx.enable { Proxy = [ "nginx" ]; };
+            // lib.optionalAttrs config.services.nginx.enable { "Web server" = [ "nginx" ]; };
 
           statusSites = (lib.optionalAttrs cfg.status.detect detectedSites) // cfg.status.sites;
         in
@@ -244,7 +244,7 @@
                 (siteUrl without "www."), and among those the one with the
                 fewest parts in its host ("bosco.example.fi" before
                 "demo.bosco.example.fi"), then the first alphabetically. PostgreSQL
-                is "Database" and nginx "Proxy" when they are enabled. With neither detected sites nor
+                is "Database" and nginx "Web server" when they are enabled. With neither detected sites nor
                 status.sites, /status only shows the host.
               '';
             };

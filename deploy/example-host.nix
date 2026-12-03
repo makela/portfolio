@@ -35,7 +35,7 @@
     # up in the footer. Found by themselves: the instances of the bosco,
     # tccry, taichichuan-mobi, tungtaichi and taichiwayfarer modules and this
     # site, named by their addresses, and PostgreSQL ("Database") and nginx
-    # ("Proxy"). Add others here, each with the systemd units that serve it.
+    # ("Web server"). Add others here, each with the systemd units that serve it.
     status.sites = {
       "My blog" = [ "blog" "blog-admin" ];
     };
