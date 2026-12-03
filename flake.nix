@@ -117,6 +117,45 @@
             add_header X-Content-Type-Options "nosniff" always;
             add_header Referrer-Policy "strict-origin-when-cross-origin" always;
           '';
+
+          # A site's name on /status: its address without the scheme, a
+          # leading "www." or a path, "https://www.example.fi/" → "example.fi".
+          siteName = url:
+            let
+              host = lib.head (lib.splitString "/" (lib.last (lib.splitString "://" url)));
+            in
+            lib.removePrefix "www." host;
+
+          # The enabled instances of one of the other sites' modules, if the
+          # host imports it.
+          instancesOf = service:
+            lib.filterAttrs (_: instance: instance.enable or true)
+              (config.services.${service}.instances or { });
+
+          # The sites of the other modules on this host, each with its
+          # long-running units (not the one-off jobs such as migrations), and
+          # the services they share.
+          detectedSites =
+            let
+              sites = service: url: units:
+                lib.mapAttrsToList (name: instance: {
+                  name = siteName (url instance);
+                  value = units name instance;
+                }) (instancesOf service);
+            in
+            lib.listToAttrs (lib.concatLists [
+              (sites "bosco" (i: i.baseUrl) (name: _: [ "bosco-${name}" "bosco-${name}-worker" ]))
+              (sites "tccry" (i: i.baseUrl) (name: _: [ "tccry-${name}" "tccry-${name}-worker" ]))
+              (sites "taichichuan-mobi" (i: i.siteUrl) (name: _: [ "taichichuan-mobi-${name}" ]))
+              (sites "tungtaichi" (i: i.siteUrl) (name: instance:
+                [ "tungtaichi-${name}" ] ++ lib.optional (instance.admin.enable or false) "tungtaichi-${name}-admin"))
+              (sites "taichiwayfarer" (i: i.siteUrl) (name: _: [ "taichiwayfarer-${name}" ]))
+              (lib.optional (cfg.siteUrl != null) { name = siteName cfg.siteUrl; value = [ "portfolio" ]; })
+            ])
+            // lib.optionalAttrs config.services.postgresql.enable { Database = [ "postgresql" ]; }
+            // lib.optionalAttrs config.services.nginx.enable { Proxy = [ "nginx" ]; };
+
+          statusSites = (lib.optionalAttrs cfg.status.detect detectedSites) // cfg.status.sites;
         in
         {
           options.services.portfolio = {
@@ -173,8 +212,22 @@
                 Their memory and CPU time are read from the units' cgroups, so
                 every service on the host can be listed. Sites are shown, and
                 take their colours, in alphabetical order, so adding one may
-                change the colours of those after it. Empty: /status only
-                shows the host.
+                change the colours of those after it. Added to the detected
+                ones (see status.detect), replacing one of the same name.
+              '';
+            };
+
+            status.detect = lib.mkOption {
+              type = lib.types.bool;
+              default = true;
+              description = ''
+                Show on /status, without listing them in status.sites, every
+                enabled instance of the bosco, tccry, taichichuan-mobi,
+                tungtaichi and taichiwayfarer modules on this host, and this
+                site, each named by its address ("https://www.example.fi" →
+                "example.fi"); PostgreSQL as "Database" and nginx as "Proxy"
+                when they are enabled. With neither detected sites nor
+                status.sites, /status only shows the host.
               '';
             };
 
@@ -201,7 +254,7 @@
                   assertion = lib.all (unit: builtins.match "[A-Za-z0-9@_:-][A-Za-z0-9@._:-]*" unit != null) units;
                   message = "services.portfolio.status.sites.\"${name}\": ${lib.concatStringsSep ", " units} must be systemd unit names.";
                 }
-              ]) cfg.status.sites);
+              ]) statusSites);
 
               systemd.services.portfolio = {
                 description = "Portfolio site";
@@ -212,10 +265,10 @@
                   RUST_LOG = cfg.logLevel;
                 } // lib.optionalAttrs (cfg.siteUrl != null) {
                   SITE_URL = cfg.siteUrl;
-                } // lib.optionalAttrs (cfg.status.sites != { }) {
+                } // lib.optionalAttrs (statusSites != { }) {
                   # Name=unit,unit;Name=unit, read by src/status.rs
                   STATUS_SITES = lib.concatStringsSep ";" (lib.mapAttrsToList
-                    (name: units: "${name}=${lib.concatStringsSep "," units}") cfg.status.sites);
+                    (name: units: "${name}=${lib.concatStringsSep "," units}") statusSites);
                 };
                 serviceConfig = {
                   ExecStart = lib.getExe cfg.package;

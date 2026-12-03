@@ -32,13 +32,14 @@
     # logLevel = "warn";
 
     # Sites on this host, shown on /status (memory, CPU, uptime) and summed
-    # up in the footer. Each name lists the systemd units that serve it;
-    # any service can be added, e.g. "Database" = [ "postgresql" ].
+    # up in the footer. Found by themselves: the instances of the bosco,
+    # tccry, taichichuan-mobi, tungtaichi and taichiwayfarer modules and this
+    # site, named by their addresses, and PostgreSQL ("Database") and nginx
+    # ("Proxy"). Add others here, each with the systemd units that serve it.
     status.sites = {
-      "Portfolio" = [ "portfolio" ];
       "My blog" = [ "blog" "blog-admin" ];
-      "My shop" = [ "shop" ];
     };
+    # status.detect = false; # show only status.sites
   };
 
   # Optional: send www.example.com to example.com, so search engines see one

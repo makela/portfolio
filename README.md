@@ -86,16 +86,23 @@ and the options in [`flake.nix`](flake.nix) (`address`, `siteUrl`,
 `/status` shows the memory, CPU and uptime of the sites on the server, and the
 host's load, memory and uptime. A CPU chart draws a line per site, on a scale
 that fits them, and a bar shows their shares of the memory they use. Every other
-page's footer shows both, without the legend, as the link to `/status`. List the
-sites in the module, each with the systemd units that serve it:
+page's footer shows both, without the legend, as the link to `/status`.
+
+The module finds the sites itself (`status.detect`, on by default): every
+enabled instance of the bosco, tccry, taichichuan-mobi, tungtaichi and
+taichiwayfarer modules on the host, and this site, each named by its address
+without "www." (`https://www.taichichuan.fi` → `taichichuan.fi`), with its
+long-running units (the site and its worker or admin, not one-off jobs such
+as migrations); PostgreSQL as "Database" and nginx as "Proxy" when they are
+enabled. Add other services, or replace a found one, in `status.sites`, each
+with the systemd units that serve it:
 
 ```nix
 services.portfolio.status.sites = {
-  "Portfolio" = [ "portfolio" ];
   "My blog" = [ "blog" "blog-admin" ];
-  "My shop" = [ "shop" ];
-  "Database" = [ "postgresql" ]; # any service works, not only sites
+  "Mail" = [ "postfix" "dovecot2" ]; # any service works, not only sites
 };
+# services.portfolio.status.detect = false; # only the ones listed above
 ```
 
 - Names are free text, without `;` or `=`. Units are system services, with or
