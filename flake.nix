@@ -133,7 +133,8 @@
           # long-running units of all their instances (not the one-off jobs
           # such as migrations), and the services they share. A module's site
           # is named by the address of its instance on a www. address, or
-          # else of its first instance (by instance name).
+          # else of its instance named "www", or else of its first instance
+          # (by instance name).
           detectedSites =
             let
               sites = service: url: units:
@@ -141,9 +142,10 @@
                   instances = instancesOf service;
                   urls = lib.mapAttrsToList (_: url) instances;
                   www = lib.filter (u: lib.hasPrefix "www." (hostOf u)) urls;
+                  named = lib.optional (instances ? www) (url instances.www);
                 in
                 lib.optional (instances != { }) {
-                  name = siteName (lib.head (www ++ urls));
+                  name = siteName (lib.head (www ++ named ++ urls));
                   value = lib.concatLists (lib.mapAttrsToList units instances);
                 };
             in
@@ -230,7 +232,8 @@
                 modules on this host, each as one site with all its enabled
                 instances, and this site. A site is named by an address
                 ("https://www.example.fi" → "example.fi"): its instance's on a
-                www. address, or else its first instance's by name. PostgreSQL
+                www. address, or else its instance's named "www", or else its
+                first instance's by name. PostgreSQL
                 is "Database" and nginx "Proxy" when they are enabled. With neither detected sites nor
                 status.sites, /status only shows the host.
               '';
