@@ -49,8 +49,8 @@ pub(crate) const PROJECTS: &[Project] = &[
         demo_url: None,
     },
     Project {
-        title: "Taiji-Timo",
-        description: "Bilingual landing page for private online Tai Chi classes.",
+        title: "taichichuan.mobi",
+        description: "Bilingual online Tai Chi courses: video classes that open one at a time.",
         image: "/static/images/taiji-timo.svg",
         tags: &["Rust", "i18n"],
         live_url: Some("https://www.taichichuan.mobi"),
