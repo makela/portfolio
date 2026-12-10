@@ -42,7 +42,7 @@ pub(crate) const PROJECTS: &[Project] = &[
     },
     Project {
         title: "Ajatuksia: Arvoitus",
-        description: "A riddle game: players progress through phases of pictures to unlock the next to promote a music video.",
+        description: "A riddle game: players progress through phases of pictures to unlock the next.",
         image: "/static/images/ajatuksia.svg",
         tags: &["Node.js", "React", "SVG"],
         live_url: Some("https://www.ajatuksia.com/"),
