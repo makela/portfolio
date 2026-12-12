@@ -89,7 +89,7 @@
 
       devShells = forAll (pkgs: {
         default = pkgs.mkShell {
-          packages = with pkgs; [ (rustOf pkgs) just watchexec librsvg ];
+          packages = with pkgs; [ (rustOf pkgs) just cargo-audit watchexec librsvg ];
           # Use the versioned hooks in .githooks/ (pre-commit: fmt, clippy, flake eval).
           shellHook = ''
             if [ -d .git ] && [ "$(git config --get core.hooksPath)" != .githooks ]; then

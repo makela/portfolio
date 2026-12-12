@@ -43,3 +43,7 @@ check-all:
 # Render the social preview (og:image) from design/og-image.svg
 og-image:
     rsvg-convert --width 1200 --height 630 design/og-image.svg --output static/og-image.png
+
+# Check Cargo.lock against the RustSec advisory database
+audit:
+    cargo audit
