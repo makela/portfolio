@@ -79,7 +79,7 @@ services.portfolio = {
 
 See [`deploy/example-host.nix`](deploy/example-host.nix) for the full example
 and the options in [`flake.nix`](flake.nix) (`address`, `siteUrl`,
-`logLevel`, `status.sites`).
+`logLevel`, `memoryMax`, `status.sites`).
 
 ### Server status
 

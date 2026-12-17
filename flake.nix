@@ -191,6 +191,17 @@
               description = "Address the app listens on (behind nginx).";
             };
 
+            memoryMax = lib.mkOption {
+              type = lib.types.strMatching "[1-9][0-9]*[KMGT]|infinity";
+              default = "256M";
+              example = "infinity";
+              description = ''
+                The most memory the app may use (MemoryMax).
+                One that needs more is killed and started again, so a fault in it can't take
+                the memory of the server's other services. It uses some tens of megabytes. infinity is no limit.
+              '';
+            };
+
             logLevel = lib.mkOption {
               type = lib.types.str;
               default = "info";
@@ -315,6 +326,7 @@
                   RestrictNamespaces = true;
                   LockPersonality = true;
                   MemoryDenyWriteExecute = true;
+                  MemoryMax = cfg.memoryMax;
                   RestrictAddressFamilies = [ "AF_INET" "AF_INET6" ];
                   CapabilityBoundingSet = "";
                   SystemCallFilter = [ "@system-service" "~@privileged" ];
