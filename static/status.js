@@ -122,7 +122,14 @@
     const busy = now.host.cpu_busy - previous?.host.cpu_busy;
     const ticks = now.host.cpu_total - previous?.host.cpu_total;
     if (!(ticks > 0 && busy >= 0)) return;
-    record("cpu:host", (100 * busy) / ticks);
+    // After a gap, as a history restored from another page, the reading
+    // covers several intervals: their average goes in each of them, so
+    // the chart's times stay right.
+    const steps = Math.min(POINTS, Math.max(1, Math.round((now.read_at - previous?.read_at) / INTERVAL) || 1));
+    const spread = (key, value) => {
+      for (let i = 0; i < steps; i++) record(key, value);
+    };
+    spread("cpu:host", (100 * busy) / ticks);
     // Every site gets a value with every reading, so the histories stay
     // aligned in time for the chart: 0 while a site isn't running. Its
     // units are counted one by one, as a unit's counter starts over when it
@@ -136,7 +143,7 @@
         if (current == null || was == null) return;
         usec += current >= was ? current - was : current;
       });
-      record(`cpu:${site.name}`, (100 * usec) / (ticks * 1e4));
+      spread(`cpu:${site.name}`, (100 * usec) / (ticks * 1e4));
     }
   }
 
