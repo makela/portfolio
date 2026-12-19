@@ -139,7 +139,7 @@
           # then the shortest host ("bosco.example.fi" before
           # "bosco-fr.example.fi"), then the first alphabetically.
           ownDomain = if cfg.siteUrl != null then siteName cfg.siteUrl else null;
-          detectedSites =
+          detectedList =
             let
               parts = u: lib.length (lib.splitString "." (hostOf u));
               len = u: lib.stringLength (hostOf u);
@@ -161,7 +161,7 @@
                   value = lib.concatLists (lib.mapAttrsToList units instances);
                 };
             in
-            lib.listToAttrs (lib.concatLists [
+            lib.concatLists [
               (sites "bosco" (i: i.baseUrl) (name: _: [ "bosco-${name}" "bosco-${name}-worker" ]))
               (sites "tccry" (i: i.baseUrl) (name: _: [ "tccry-${name}" "tccry-${name}-worker" ]))
               (sites "taichichuan-mobi" (i: i.siteUrl) (name: _: [ "taichichuan-mobi-${name}" ]))
@@ -169,7 +169,12 @@
               (sites "tungtaichi" (i: i.siteUrl) (name: _: [ "tungtaichi-${name}" ]))
               (sites "taichiwayfarer" (i: i.siteUrl) (name: _: [ "taichiwayfarer-${name}" ]))
               (lib.optional (cfg.siteUrl != null) { name = siteName cfg.siteUrl; value = [ "portfolio" ]; })
-            ])
+            ];
+          # Two modules named by the same address would keep only the first's
+          # units: an assertion below tells of it.
+          detectedNames = map (site: site.name) detectedList;
+          detectedSites =
+            lib.listToAttrs detectedList
             // lib.optionalAttrs config.services.postgresql.enable { Database = [ "postgresql" ]; }
             // lib.optionalAttrs config.services.nginx.enable { "Web server" = [ "nginx" ]; };
 
@@ -289,7 +294,12 @@
 
           config = lib.mkIf cfg.enable (lib.mkMerge [
             {
-              assertions = lib.flatten (lib.mapAttrsToList (name: units: [
+              assertions = [
+                {
+                  assertion = !cfg.status.detect || lib.length detectedNames == lib.length (lib.unique detectedNames);
+                  message = "services.portfolio.status.detect: two sites would both be named ${lib.concatStringsSep ", " (lib.filter (name: lib.count (n: n == name) detectedNames > 1) (lib.unique detectedNames))}: turn detect off and list the sites in status.sites.";
+                }
+              ] ++ lib.flatten (lib.mapAttrsToList (name: units: [
                 {
                   assertion = builtins.match ".*[;=].*" name == null;
                   message = "services.portfolio.status.sites: the name \"${name}\" can't contain ';' or '='.";
