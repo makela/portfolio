@@ -12,7 +12,7 @@
 use std::{
     fmt::Write as _,
     fs,
-    path::PathBuf,
+    path::{Path, PathBuf},
     sync::{Arc, Mutex, PoisonError},
     time::{Duration, Instant},
 };
@@ -77,6 +77,19 @@ pub(crate) fn parse_sites(spec: &str) -> Result<Vec<Site>, String> {
             })
         })
         .collect()
+}
+
+/// Where a unit's cgroup is under the cgroup root (`system.slice`): a
+/// template's instance, `getty@tty1.service`, in its template's slice,
+/// `system-getty.slice`, where systemd escapes a "-" in the template's name
+/// as `\x2d`; any other unit directly.
+fn cgroup_path(unit: &str) -> PathBuf {
+    match unit.split_once('@') {
+        Some((template, _)) => {
+            Path::new(&format!("system-{}.slice", template.replace('-', "\\x2d"))).join(unit)
+        }
+        None => PathBuf::from(unit),
+    }
 }
 
 /// A unit name that is safe to use as a directory name under the cgroup root.
@@ -212,7 +225,7 @@ impl Monitor {
         };
         let mut started: Option<u64> = None;
         for unit in &site.units {
-            let dir = self.cgroups.join(unit);
+            let dir = self.cgroups.join(cgroup_path(unit));
             if !dir.is_dir() {
                 continue; // not running
             }
@@ -552,6 +565,19 @@ mod tests {
             name: name.to_string(),
             units: units.iter().map(ToString::to_string).collect(),
         }
+    }
+
+    #[test]
+    fn finds_a_template_instance_in_its_templates_slice() {
+        assert_eq!(cgroup_path("blog.service"), PathBuf::from("blog.service"));
+        assert_eq!(
+            cgroup_path("getty@tty1.service"),
+            PathBuf::from("system-getty.slice/getty@tty1.service")
+        );
+        assert_eq!(
+            cgroup_path("openvpn-client@work.service"),
+            PathBuf::from("system-openvpn\\x2dclient.slice/openvpn-client@work.service")
+        );
     }
 
     #[test]
