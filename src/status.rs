@@ -144,6 +144,10 @@ pub(crate) struct SiteUsage {
     pub(crate) memory: u64,
     /// CPU time of its units in microseconds.
     pub(crate) cpu_usec: u64,
+    /// Each unit's, in the site's order, or `None` while it isn't running:
+    /// status.js takes the difference unit by unit, as a unit's counter
+    /// starts over when it restarts while the others' go on.
+    pub(crate) unit_cpu_usec: Vec<Option<u64>>,
     /// How long the oldest process of its running units has run, in
     /// hundredths of a second. Shown only in whole days, see `days`.
     pub(crate) up_cs: Option<u64>,
@@ -227,7 +231,8 @@ impl Monitor {
         for unit in &site.units {
             let dir = self.cgroups.join(cgroup_path(unit));
             if !dir.is_dir() {
-                continue; // not running
+                usage.unit_cpu_usec.push(None); // not running
+                continue;
             }
             usage.running = true;
             let file = |name: &str| fs::read_to_string(dir.join(name)).ok();
@@ -236,10 +241,12 @@ impl Monitor {
                 .unwrap_or(0);
             let cache = file("memory.stat").as_deref().map_or(0, parse_file_cache);
             usage.memory += current.saturating_sub(cache);
-            usage.cpu_usec += file("cpu.stat")
+            let cpu_usec = file("cpu.stat")
                 .as_deref()
                 .and_then(parse_cpu_usage)
                 .unwrap_or(0);
+            usage.cpu_usec += cpu_usec;
+            usage.unit_cpu_usec.push(Some(cpu_usec));
             let oldest = file("cgroup.procs").as_deref().and_then(|pids| {
                 pids.split_whitespace()
                     .filter_map(|pid| fs::read_to_string(self.proc.join(pid).join("stat")).ok())
@@ -406,12 +413,17 @@ pub(crate) fn to_json(snapshot: &Snapshot) -> String {
     for (i, site) in snapshot.sites.iter().enumerate() {
         let _ = write!(
             json,
-            "{}{{\"name\":{},\"running\":{},\"memory\":{},\"cpu_usec\":{},\"up_days\":{}}}",
+            "{}{{\"name\":{},\"running\":{},\"memory\":{},\"cpu_usec\":{},\"unit_cpu_usec\":[{}],\"up_days\":{}}}",
             if i == 0 { "" } else { "," },
             json::string(&site.name),
             site.running,
             site.memory,
             site.cpu_usec,
+            site.unit_cpu_usec
+                .iter()
+                .map(|usec| number(*usec))
+                .collect::<Vec<_>>()
+                .join(","),
             number(days(site.up_cs)),
         );
     }
@@ -712,16 +724,19 @@ mod tests {
                     // 300 000 of the blog's file cache left out
                     memory: 1_200_000,
                     cpu_usec: 4_000_000,
+                    unit_cpu_usec: vec![Some(3_000_000), Some(1_000_000)],
                     // The oldest process, the worker's, started at 300 s
                     up_cs: Some(70_000),
                 },
                 SiteUsage {
                     name: "Shop".to_string(),
+                    unit_cpu_usec: vec![None],
                     ..SiteUsage::default()
                 },
                 SiteUsage {
                     name: "Wiki".to_string(),
                     running: true,
+                    unit_cpu_usec: vec![None, Some(0)],
                     up_cs: Some(70_000),
                     ..SiteUsage::default()
                 },
@@ -746,6 +761,7 @@ mod tests {
                 running: true,
                 memory: 10,
                 cpu_usec: 20,
+                unit_cpu_usec: vec![Some(20), None],
                 up_cs: None,
             }],
         };
@@ -754,7 +770,7 @@ mod tests {
             "{\"read_at\":5,\"uptime_days\":3,\"host\":{\"load\":[0.5,0.25,1],\"memory_used\":null,\
              \"cpu_busy\":null,\"cpu_total\":null},\"sites\":[\
              {\"name\":\"A \\\"quoted\\\"\\nname\",\"running\":true,\
-             \"memory\":10,\"cpu_usec\":20,\"up_days\":null}]}"
+             \"memory\":10,\"cpu_usec\":20,\"unit_cpu_usec\":[20,null],\"up_days\":null}]}"
         );
         assert!(!any_running(&Snapshot::default()));
     }

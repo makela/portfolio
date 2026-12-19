@@ -124,12 +124,19 @@
     if (!(ticks > 0 && busy >= 0)) return;
     record("cpu:host", (100 * busy) / ticks);
     // Every site gets a value with every reading, so the histories stay
-    // aligned in time for the chart: 0 while a site isn't running,
-    // and for the interval in which it restarted (its counter starts over).
+    // aligned in time for the chart: 0 while a site isn't running. Its
+    // units are counted one by one, as a unit's counter starts over when it
+    // restarts while the others' go on: a restarted one with what it has
+    // used since.
     for (const site of now.sites) {
       const before = previous?.sites.find((s) => s.name === site.name);
-      const counted = site.running && before?.running && site.cpu_usec >= before.cpu_usec;
-      record(`cpu:${site.name}`, counted ? (100 * (site.cpu_usec - before.cpu_usec)) / (ticks * 1e4) : 0);
+      let usec = 0;
+      (site.unit_cpu_usec ?? []).forEach((current, i) => {
+        const was = before?.unit_cpu_usec?.[i];
+        if (current == null || was == null) return;
+        usec += current >= was ? current - was : current;
+      });
+      record(`cpu:${site.name}`, (100 * usec) / (ticks * 1e4));
     }
   }
 
