@@ -190,7 +190,12 @@
 
             package = lib.mkOption {
               type = lib.types.package;
-              default = self.packages.${pkgs.stdenv.hostPlatform.system}.default;
+              # Built with the host's nixpkgs, not this flake's locked one, so
+              # the site gets its security updates (e.g. glibc's) with the
+              # rest of the host, also when the host imports this flake with
+              # builtins.getFlake, where inputs can't follow the host's.
+              default = (build (pkgs.extend rust-overlay.overlays.default)).package;
+              defaultText = lib.literalMD "this flake's package, built with the host's nixpkgs";
               description = "The portfolio package to run.";
             };
 
