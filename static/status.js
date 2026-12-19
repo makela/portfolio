@@ -16,6 +16,8 @@
     if (bytes >= GB) return `${(Math.round(bytes / (GB / 10)) / 10).toFixed(1)} GB`;
     return `${Math.round(bytes / 1e6)} MB`;
   };
+  // Uptimes come in whole days only, like format_days in status.rs.
+  const formatDays = (days) => (days === 0 ? "less than a day" : days === 1 ? "1 day" : `${days} days`);
   const formatDuration = (seconds) => {
     const days = Math.floor(seconds / 86400);
     const hours = Math.floor(seconds / 3600) % 24;
@@ -138,7 +140,7 @@
     const host = document.getElementById("host"); // only on /status
     const { load, memory_used: used } = now.host;
     if (host && load) setText(host.querySelector(".load"), load.map((l) => l.toFixed(2)).join(" · "));
-    if (host && now.uptime_cs != null) setText(host.querySelector(".up"), formatDuration(now.uptime_cs / 100));
+    if (host && now.uptime_days != null) setText(host.querySelector(".up"), formatDays(now.uptime_days));
     if (host && used != null) setText(host.querySelector(".memory"), formatBytes(used));
     for (const bar of document.querySelectorAll(".memory-chart")) memoryBar(bar, now.sites);
     const whole = history.get("cpu:host");
@@ -172,7 +174,7 @@
 
   // Under a site's name: "up 3 days" or "not running", like site_about in status.rs.
   const siteAbout = (site) =>
-    site.running ? `up ${site.up_cs == null ? "n/a" : formatDuration(site.up_cs / 100)}` : "not running";
+    site.running ? `up ${site.up_days == null ? "n/a" : formatDays(site.up_days)}` : "not running";
 
   // The big CPU chart on /status: the sites' last 10 minutes as lines,
   // each site in its colour, on a scale that fits them (the memory bar
@@ -458,7 +460,9 @@
     } catch {
       return; // offline or restarting: try again next time
     }
-    if (now.uptime_cs == null || now.uptime_cs === previous?.uptime_cs) return;
+    // The server reads at most every 2 seconds and answers with the same
+    // reading meanwhile.
+    if (now.read_at === previous?.read_at) return;
     addReading(now);
     previous = now;
     save();

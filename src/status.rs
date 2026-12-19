@@ -99,8 +99,11 @@ fn unit_name(unit: &str) -> Result<String, String> {
 /// development machine) are `None` and shown as "n/a".
 #[derive(Debug, Clone, Default, PartialEq)]
 pub(crate) struct Snapshot {
-    /// Seconds since the host booted, in hundredths: the clock that status.js
-    /// measures CPU percentages against.
+    /// When it was read, in milliseconds since 1970, so status.js can tell
+    /// a new reading from the cached one.
+    pub(crate) read_at_ms: u64,
+    /// Seconds since the host booted, in hundredths. Shown only in whole
+    /// days, see `days`.
     pub(crate) uptime_cs: Option<u64>,
     pub(crate) host: Host,
     pub(crate) sites: Vec<SiteUsage>,
@@ -129,7 +132,7 @@ pub(crate) struct SiteUsage {
     /// CPU time of its units in microseconds.
     pub(crate) cpu_usec: u64,
     /// How long the oldest process of its running units has run, in
-    /// hundredths of a second.
+    /// hundredths of a second. Shown only in whole days, see `days`.
     pub(crate) up_cs: Option<u64>,
 }
 
@@ -189,7 +192,13 @@ impl Monitor {
             .iter()
             .map(|site| self.site_usage(site, uptime_cs))
             .collect();
+        let read_at_ms = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |since| {
+                u64::try_from(since.as_millis()).unwrap_or(u64::MAX)
+            });
         Snapshot {
+            read_at_ms,
             uptime_cs,
             host,
             sites,
@@ -339,14 +348,20 @@ pub(crate) fn format_bytes(bytes: u64) -> String {
 }
 
 /// "45 s", "12 min", "3 h 5 min", "12 days": the two largest units at most.
-pub(crate) fn format_duration(seconds: u64) -> String {
-    let (days, hours, minutes) = (seconds / 86_400, seconds / 3600 % 24, seconds / 60 % 60);
-    match () {
-        () if days >= 2 => format!("{days} days"),
-        () if days == 1 => format!("1 day {hours} h"),
-        () if hours > 0 => format!("{hours} h {minutes} min"),
-        () if minutes > 0 => format!("{minutes} min"),
-        () => format!("{seconds} s"),
+/// Whole days of an uptime in hundredths of a second. The uptimes are shown
+/// and sent no finer: the exact ones would tell anyone when the server last
+/// rebooted, i.e. how old its kernel may be, and when each site was
+/// deployed or restarted.
+pub(crate) fn days(cs: Option<u64>) -> Option<u64> {
+    cs.map(|cs| cs / (86_400 * 100))
+}
+
+/// Whole days as status.js's `formatDays` writes them.
+pub(crate) fn format_days(days: u64) -> String {
+    match days {
+        0 => "less than a day".to_string(),
+        1 => "1 day".to_string(),
+        days => format!("{days} days"),
     }
 }
 
@@ -366,9 +381,10 @@ pub(crate) fn to_json(snapshot: &Snapshot) -> String {
         .load
         .map(|[one, five, fifteen]| format!("[{one},{five},{fifteen}]"));
     let mut json = format!(
-        "{{\"uptime_cs\":{},\"host\":{{\"load\":{},\"memory_used\":{},\
+        "{{\"read_at\":{},\"uptime_days\":{},\"host\":{{\"load\":{},\"memory_used\":{},\
          \"cpu_busy\":{},\"cpu_total\":{}}},\"sites\":[",
-        number(snapshot.uptime_cs),
+        snapshot.read_at_ms,
+        number(days(snapshot.uptime_cs)),
         load.as_deref().unwrap_or("null"),
         number(host.memory_used),
         number(host.cpu_busy),
@@ -377,13 +393,13 @@ pub(crate) fn to_json(snapshot: &Snapshot) -> String {
     for (i, site) in snapshot.sites.iter().enumerate() {
         let _ = write!(
             json,
-            "{}{{\"name\":{},\"running\":{},\"memory\":{},\"cpu_usec\":{},\"up_cs\":{}}}",
+            "{}{{\"name\":{},\"running\":{},\"memory\":{},\"cpu_usec\":{},\"up_days\":{}}}",
             if i == 0 { "" } else { "," },
             json::string(&site.name),
             site.running,
             site.memory,
             site.cpu_usec,
-            number(site.up_cs),
+            number(days(site.up_cs)),
         );
     }
     json.push_str("]}");
@@ -494,7 +510,7 @@ fn status_page(snapshot: &Snapshot) -> Markup {
 }
 
 fn uptime(cs: Option<u64>) -> String {
-    cs.map_or_else(|| NA.to_string(), |cs| format_duration(cs / 100))
+    days(cs).map_or_else(|| NA.to_string(), format_days)
 }
 
 /// The sites as the charts' legend: each one's colour (the grey of the
@@ -600,11 +616,9 @@ mod tests {
         assert_eq!(format_bytes(161_600_000), "162 MB");
         assert_eq!(format_bytes(1_449_000_000), "1.4 GB");
         assert_eq!(format_bytes(12_600_000_000), "13 GB");
-        assert_eq!(format_duration(45), "45 s");
-        assert_eq!(format_duration(12 * 60 + 5), "12 min");
-        assert_eq!(format_duration(3 * 3600 + 5 * 60), "3 h 5 min");
-        assert_eq!(format_duration(86_400 + 7200), "1 day 2 h");
-        assert_eq!(format_duration(12 * 86_400), "12 days");
+        assert_eq!(format_days(0), "less than a day");
+        assert_eq!(format_days(1), "1 day");
+        assert_eq!(format_days(12), "12 days");
     }
 
     /// A fake /proc and cgroup tree: one site running, one not.
@@ -695,7 +709,8 @@ mod tests {
     #[test]
     fn json_has_every_field() {
         let snapshot = Snapshot {
-            uptime_cs: Some(100),
+            read_at_ms: 5,
+            uptime_cs: Some(3 * 86_400 * 100 + 99),
             host: Host {
                 load: Some([0.5, 0.25, 1.0]),
                 ..Host::default()
@@ -710,10 +725,10 @@ mod tests {
         };
         assert_eq!(
             to_json(&snapshot),
-            "{\"uptime_cs\":100,\"host\":{\"load\":[0.5,0.25,1],\"memory_used\":null,\
+            "{\"read_at\":5,\"uptime_days\":3,\"host\":{\"load\":[0.5,0.25,1],\"memory_used\":null,\
              \"cpu_busy\":null,\"cpu_total\":null},\"sites\":[\
              {\"name\":\"A \\\"quoted\\\"\\nname\",\"running\":true,\
-             \"memory\":10,\"cpu_usec\":20,\"up_cs\":null}]}"
+             \"memory\":10,\"cpu_usec\":20,\"up_days\":null}]}"
         );
         assert!(!any_running(&Snapshot::default()));
     }

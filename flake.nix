@@ -165,8 +165,8 @@
               (sites "bosco" (i: i.baseUrl) (name: _: [ "bosco-${name}" "bosco-${name}-worker" ]))
               (sites "tccry" (i: i.baseUrl) (name: _: [ "tccry-${name}" "tccry-${name}-worker" ]))
               (sites "taichichuan-mobi" (i: i.siteUrl) (name: _: [ "taichichuan-mobi-${name}" ]))
-              (sites "tungtaichi" (i: i.siteUrl) (name: instance:
-                [ "tungtaichi-${name}" ] ++ lib.optional (instance.admin.enable or false) "tungtaichi-${name}-admin"))
+              # Not its admin, whose CPU would show when someone logs in
+              (sites "tungtaichi" (i: i.siteUrl) (name: _: [ "tungtaichi-${name}" ]))
               (sites "taichiwayfarer" (i: i.siteUrl) (name: _: [ "taichiwayfarer-${name}" ]))
               (lib.optional (cfg.siteUrl != null) { name = siteName cfg.siteUrl; value = [ "portfolio" ]; })
             ])
