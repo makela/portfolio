@@ -168,6 +168,11 @@ pub(crate) fn layout(config: &Config, page: &Page, content: &Markup) -> Markup {
                         a href=(site::GITHUB) rel="me" { "GitHub" (external_mark()) }
                     }
                     p.colophon { "Built with Rust, Axum and Maud — pair-programmed with Claude Code." }
+                    // The privacy notice: what the visitors leave behind
+                    p.colophon {
+                        "No cookies or tracking. The server logs the address of each visitor's device and the pages opened, for 30 days; "
+                        "the theme you pick and the charts' history stay in your browser."
+                    }
                     @if footer_charts {
                         // CPU and memory of every site,
                         // as on /status but without the legend, linking to

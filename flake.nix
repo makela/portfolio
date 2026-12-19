@@ -348,6 +348,13 @@
                   extraConfig = securityHeaders;
 
                   locations."/".proxyPass = "http://${cfg.address}";
+                  # The charts poll it every 5 seconds while a page is open:
+                  # a line each in the access log would be one log of the
+                  # visitor's every moment on the site.
+                  locations."= /status.json" = {
+                    proxyPass = "http://${cfg.address}";
+                    extraConfig = "access_log off;";
+                  };
 
                   # nginx serves static files straight from the Nix store.
                   # Same policy as the app: the current version's URL
