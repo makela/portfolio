@@ -11,10 +11,12 @@ use axum::{
 use crate::{
     assets, json, resume,
     site::{self, Config},
+    status,
+    templates::{self, Page},
 };
 
-/// Pages listed in the sitemap.
-const PAGES: &[&str] = &["/", "/resume"];
+/// Pages listed in the sitemap: every one that search engines may index.
+const PAGES: &[&Page] = &[&templates::HOME, &resume::PAGE, &status::PAGE];
 
 pub(crate) async fn robots(State(config): State<Config>) -> impl IntoResponse {
     (
@@ -48,7 +50,7 @@ fn sitemap_xml(config: &Config) -> String {
         "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n\
          <urlset xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">\n",
     );
-    for path in PAGES {
+    for path in PAGES.iter().map(|page| page.path) {
         let _ = writeln!(
             xml,
             "  <url><loc>{}</loc></url>",
@@ -130,6 +132,8 @@ mod tests {
         let xml = sitemap_xml(&config());
         assert!(xml.contains("<loc>https://portfolio.example.com/</loc>"));
         assert!(xml.contains("<loc>https://portfolio.example.com/resume</loc>"));
+        assert!(xml.contains("<loc>https://portfolio.example.com/status</loc>"));
+        assert!(PAGES.iter().all(|page| page.indexed));
     }
 
     #[test]
