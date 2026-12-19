@@ -174,6 +174,10 @@
             // lib.optionalAttrs config.services.nginx.enable { "Web server" = [ "nginx" ]; };
 
           statusSites = (lib.optionalAttrs cfg.status.detect detectedSites) // cfg.status.sites;
+
+          # Whether the app listens on this host only, e.g. 127.0.0.1:3000
+          loopback = address:
+            lib.hasPrefix "127." address || lib.hasPrefix "[::1]:" address;
         in
         {
           options.services.portfolio = {
@@ -188,7 +192,12 @@
             address = lib.mkOption {
               type = lib.types.str;
               default = "127.0.0.1:3000";
-              description = "Address the app listens on (behind nginx).";
+              description = ''
+                Address the app listens on (behind nginx), as an IP address
+                and port: the service can't look up host names. On this host
+                only (127.0.0.1, [::1]), the service may talk with this host
+                only.
+              '';
             };
 
             memoryMax = lib.mkOption {
@@ -330,6 +339,20 @@
                   RestrictAddressFamilies = [ "AF_INET" "AF_INET6" ];
                   CapabilityBoundingSet = "";
                   SystemCallFilter = [ "@system-service" "~@privileged" ];
+                  SystemCallArchitectures = "native";
+                  ProtectClock = true;
+                  ProtectKernelLogs = true;
+                  ProtectHostname = true;
+                  RestrictRealtime = true;
+                  RestrictSUIDSGID = true;
+                  PrivateIPC = true;
+                  # The files it reads in /proc and the cgroups are readable by all
+                  PrivateUsers = true;
+                  UMask = "0077";
+                } // lib.optionalAttrs (loopback cfg.address) {
+                  # It connects nowhere, and only nginx on this host connects to it
+                  IPAddressDeny = "any";
+                  IPAddressAllow = "localhost";
                 };
               };
             }
