@@ -7,6 +7,10 @@
 // the server-rendered reading.
 (() => {
   const INTERVAL = 5000; // ms; the server reuses a reading for 2 s
+  // On a first visit, the second reading comes this soon after the first,
+  // just past the server's 2 s, so the CPU charts start in seconds: CPU
+  // percentages need two readings.
+  const FIRST_GAP = 2200;
   const POINTS = 120; // 10 minutes of readings
 
   // Same formats as status.rs, so the numbers don't change style on update.
@@ -460,11 +464,12 @@
     if (memoryPointer != null) show(memoryPointer); // keep the tooltip through updates
   }
 
-  async function poll() {
+  // `early`: the first visit's second reading, see FIRST_GAP.
+  async function poll(early = false) {
     // Nobody is looking, or the last reading is recent (e.g. from the
     // previous page): keep to one reading per interval, so the charts' time
     // runs evenly however fast someone clicks around.
-    if (document.hidden || Date.now() - lastPoll < INTERVAL - 1000) return;
+    if (document.hidden || (!early && Date.now() - lastPoll < INTERVAL - 1000)) return;
     lastPoll = Date.now();
     let now;
     try {
@@ -501,11 +506,22 @@
         cpuArea(area, areaSites);
       }).observe(area);
     }
-    // The first reading when this interval is up, then one every interval.
-    setTimeout(() => {
+    // Carrying on from another page: the next reading when this interval
+    // is up, then one every interval. On a first visit: a reading now and
+    // another soon, for the first CPU point, then one every interval.
+    const every = () => setInterval(() => poll(), INTERVAL);
+    if (previous) {
+      setTimeout(() => {
+        poll();
+        every();
+      }, Math.max(0, INTERVAL - (Date.now() - lastPoll)));
+    } else {
       poll();
-      setInterval(poll, INTERVAL);
-    }, Math.max(0, INTERVAL - (Date.now() - lastPoll)));
-    document.addEventListener("visibilitychange", poll);
+      setTimeout(() => {
+        poll(true);
+        every();
+      }, FIRST_GAP);
+    }
+    document.addEventListener("visibilitychange", () => poll());
   });
 })();
