@@ -55,6 +55,14 @@
   // is { values, stroke? (CSS colour), className? }. Decorative: the numbers
   // next to it say the same in words.
   const SVG = "http://www.w3.org/2000/svg";
+  // A line's points as [index, value], the newest at index values.length - 1.
+  // A line of one value, the first CPU reading, is drawn flat over the
+  // FIRST_GAP it covers, a short stub at "now", as one point alone would
+  // draw nothing.
+  const linePoints = (values) =>
+    values.length === 1
+      ? [[-FIRST_GAP / INTERVAL, values[0]], [0, values[0]]]
+      : values.map((value, k) => [k, value]);
   function sparklines(element, lines, min, max) {
     if (!element) return;
     let svg = element.querySelector("svg");
@@ -70,7 +78,7 @@
     const range = max - min || 1;
     lines.forEach(({ values, stroke, className }, n) => {
       const start = POINTS - values.length; // new readings enter from the right
-      const points = values.map((v, i) => {
+      const points = linePoints(values).map(([i, v]) => {
         const y = 19 - (18 * (Math.min(Math.max(v, min), max) - min)) / range;
         return `${start + i},${y.toFixed(2)}`;
       });
@@ -294,8 +302,8 @@
     }
 
     // One line per site, in its colour; later sites on top.
-    const lines = n < 2 ? [] : bands.map((band) => {
-      const points = band.values.map((value, k) => `${x(k).toFixed(1)},${y(value).toFixed(1)}`);
+    const lines = n < 1 ? [] : bands.map((band) => {
+      const points = linePoints(band.values).map(([k, value]) => `${x(k).toFixed(1)},${y(value).toFixed(1)}`);
       const line = svgElement("polyline", { class: "series", points: points.join(" ") });
       line.style.stroke = band.color;
       svg.append(line);
@@ -334,7 +342,7 @@
     };
 
     const show = ({ clientX, clientY }) => {
-      if (n < 2) return;
+      if (n < 1) return;
       const box = svg.getBoundingClientRect();
       const slot = Math.round(((clientX - box.left - left) / plotWidth) * (POINTS - 1));
       const k = Math.min(n - 1, Math.max(0, slot - (POINTS - n)));
